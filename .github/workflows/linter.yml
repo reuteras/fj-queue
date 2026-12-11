@@ -12,6 +12,7 @@ on:
 permissions:
   contents: read
   statuses: write
+  pull-requests: write # super-linter's summary comment on the PR
 
 # Set the Job #
 jobs:
