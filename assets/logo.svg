@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>fj-queue</title>
+  <rect width="512" height="512" fill="#54301a"/>
+  <circle cx="116" cy="136" r="30" fill="#3fa66b"/>
+  <rect x="176" y="104" width="256" height="64" rx="14" fill="#ffffff"/>
+  <circle cx="116" cy="256" r="30" fill="#f5b83d"/>
+  <rect x="176" y="224" width="256" height="64" rx="14" fill="#ffffff"/>
+  <circle cx="116" cy="376" r="30" fill="#a98f7e"/>
+  <rect x="176" y="344" width="256" height="64" rx="14" fill="#ffffff"/>
+</svg>

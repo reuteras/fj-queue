@@ -1,5 +1,7 @@
 # fj-queue
 
+<img src="assets/logo.png" alt="fj-queue icon" width="96">
+
 A read-only Forgejo Actions runner and CI queue dashboard.
 
 [![CI](https://github.com/reuteras/fj-queue/actions/workflows/test.yml/badge.svg)](https://github.com/reuteras/fj-queue/actions/workflows/test.yml)
