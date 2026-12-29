@@ -112,7 +112,7 @@ Include in your pull request description:
 
 ## Communication
 
-- **Pull requests** - Propose fixes and features via [pull requests](https://github.com/reuteras/fj-queue/pulls); issues are disabled on this fork
+- **Issues** - Report bugs and request features via [GitHub Issues](https://github.com/reuteras/fj-queue/issues)
 - **Security** - Report vulnerabilities privately, see [SECURITY.md](SECURITY.md)
 
 ---
