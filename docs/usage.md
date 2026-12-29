@@ -106,7 +106,7 @@ uv run fj_queue.py --schema > fj-queue.v1.json
 | `--watch` | alias | Equivalent to `--mode watch`. |
 | `--once` | alias | Equivalent to `--mode once`. |
 | `--format {rich,plain,json}` | enum | Output format. `json` forces `--once`. Default: `rich`. |
-| `--interval SECONDS` | float | Watch-mode poll interval. Default: `2.0`. |
+| `--interval SECONDS` | float | Watch-mode poll interval, greater than 0. Default: `2.0`. |
 | `--timeout SECONDS` | float | Per-request HTTP timeout. Default: `10.0`. |
 | `--repo OWNER/REPO` | string | Scope `queue` to a single repo slug. |
 | `--label LABEL` | repeatable | Scope `queue` to jobs whose `runs_on` includes this label. |

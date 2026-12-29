@@ -309,7 +309,7 @@ def resolve_metrics_url(
 def resolve_host(
     arg_host: str | None = None,
     env: Mapping[str, str] | None = None,
-    config_value: str | None = None,
+    config_value: object = None,
 ) -> str:
     """Return the Forgejo host to use.
 
@@ -327,6 +327,11 @@ def resolve_host(
     from_env = env.get("FORGEJO_HOST", "")
     if from_env:
         return from_env
+    if config_value is not None and not isinstance(config_value, str):
+        raise ConfigError(
+            f'config `host` must be a string (e.g. host = "git.example.com"), '
+            f"got {type(config_value).__name__}"
+        )
     if config_value:
         return config_value
     raise ConfigError(
@@ -394,6 +399,7 @@ def load_file_config(
     Raises ConfigError for:
       - an explicit --config path that does not exist
       - a TOML parse error in any discovered file
+      - a file that cannot be read or is not valid UTF-8
 
     Security: the `token` key is silently dropped from any loaded config.
     The API token must only come from $FORGEJO_TOKEN or a 1Password
@@ -407,6 +413,10 @@ def load_file_config(
             data = tomllib.load(fh)
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"malformed config file {path}: {exc}") from exc
+    except UnicodeDecodeError as exc:
+        raise ConfigError(f"config file {path} is not valid UTF-8: {exc}") from exc
+    except OSError as exc:
+        raise ConfigError(f"cannot read config file {path}: {exc.strerror or exc}") from exc
     # Security: never source the token from a config file.
     if "token" in data:
         data.pop("token")
@@ -561,6 +571,9 @@ def _parse_next_link(header: str | None) -> str | None:
     return None
 
 
+_DEFAULT_PORTS = {"http": 80, "https": 443}
+
+
 def _enforce_same_host(next_url: str, expected_host: str) -> str:
     """Trust-boundary check on a Link: rel=\"next\" URL.
 
@@ -570,39 +583,45 @@ def _enforce_same_host(next_url: str, expected_host: str) -> str:
     Forgejo bug emitting an absolute next-link pointing at another host
     would silently leak our admin token.
 
-    Policy: if the next URL is absolute, its host (and scheme, to block
-    http: downgrades) MUST match the configured host. Mismatch -> raise
+    Policy: if the next URL is absolute, its scheme, host and effective
+    port MUST match the configured host (`https` unless the user wrote
+    `http://`). A different port is a different service, so it is refused
+    like a different host. The one tolerated difference is an upgrade
+    from http to https on the default ports. Mismatch -> raise
     SchemaDrift (the server emitted something outside the contract we
     are willing to trust). Relative / path-only URLs pass through.
-
-    expected_host is taken from Config.host; Config normalizes to https
-    in base_url, so we compare against https + host.
     """
-    parts = urlsplit(next_url)
-    # Relative URL or path-only: no host to police, trust httpx + base_url.
-    if not parts.netloc:
-        return next_url
-    # Strip a possible :port from netloc for the comparison.
-    next_host = parts.hostname or ""
-    cfg_host = expected_host.strip().lower()
-    # Tolerate the user passing host with a scheme (Config.base_url does).
-    if cfg_host.startswith("https://"):
-        cfg_host = cfg_host[len("https://") :]
-    elif cfg_host.startswith("http://"):
-        cfg_host = cfg_host[len("http://") :]
-    cfg_host = cfg_host.rstrip("/").split("/", 1)[0]
-    if next_host.lower() != cfg_host:
+    try:
+        parts = urlsplit(next_url)
+        # Relative URL or path-only: nothing to police, trust httpx + base_url.
+        if not parts.netloc:
+            return next_url
+        # Same normalization as the requests themselves.
+        cfg = urlsplit(Config(host=expected_host).base_url)
+        # A scheme-relative `//host/path` inherits the configured scheme.
+        next_scheme = parts.scheme or cfg.scheme
+        next_port = parts.port or _DEFAULT_PORTS.get(next_scheme)
+        cfg_port = cfg.port or _DEFAULT_PORTS.get(cfg.scheme)
+    except ValueError as e:
+        raise SchemaDrift(f'malformed Link: rel="next" URL {next_url!r}: {e}') from e
+    if parts.hostname != cfg.hostname:
         raise SchemaDrift(
             f'refusing to follow cross-host Link: rel="next" '
-            f"(host={next_host!r}, expected={cfg_host!r}); "
+            f"(host={parts.hostname!r}, expected={cfg.hostname!r}); "
             f"would leak Authorization header"
         )
-    # We accept https only. If the server downgrades to http on the next
-    # link, treat that as a leak risk too.
-    if parts.scheme and parts.scheme != "https":
+    # http is only acceptable when the user configured http themselves.
+    if next_scheme != "https" and next_scheme != cfg.scheme:
         raise SchemaDrift(
             f'refusing to follow non-https Link: rel="next" '
-            f"(scheme={parts.scheme!r}); would leak Authorization header"
+            f"(scheme={next_scheme!r}); would leak Authorization header"
+        )
+    default_upgrade = (cfg.scheme, cfg_port, next_scheme, next_port) == ("http", 80, "https", 443)
+    if next_port != cfg_port and not default_upgrade:
+        raise SchemaDrift(
+            f'refusing to follow cross-port Link: rel="next" '
+            f"(port={next_port}, expected={cfg_port}); "
+            f"would leak Authorization header"
         )
     return next_url
 
@@ -792,6 +811,11 @@ class Client:
     def resolve_repo(self, repo_id: int) -> str:
         """Return `owner/repo` for repo_id, with a per-process cache.
 
+        Only definitive answers are cached: a resolved name, or 403/404.
+        Transient failures (timeout, 5xx, 429, bad body) are retried on
+        the next call, so one blip cannot mislabel a repo (and hide it
+        from --repo) for the rest of a watch session.
+
         Never raises for "looked up and missed": 404/403/timeout/network
         errors all fall back to the printable label `repo#<id>` so that a
         single bad repo lookup can never abort an aggregation. Caller
@@ -804,18 +828,19 @@ class Client:
         try:
             r = self._http.get(f"/api/v1/repositories/{repo_id}")
         except httpx.HTTPError:
-            self._repo_cache[repo_id] = fallback
             return fallback
         if r.status_code != 200:
-            self._repo_cache[repo_id] = fallback
+            if r.status_code in (403, 404):
+                self._repo_cache[repo_id] = fallback
             return fallback
         try:
             body = r.json()
         except ValueError:
-            self._repo_cache[repo_id] = fallback
             return fallback
         slug = body.get("full_name") if isinstance(body, dict) else None
-        result = _safe_text(slug) if slug else fallback
+        if not slug:
+            return fallback
+        result = _safe_text(slug)
         self._repo_cache[repo_id] = result
         return result
 
@@ -3160,6 +3185,18 @@ def run_watch(
 # ===========================================================================
 
 
+def _positive_seconds(raw: str) -> float:
+    """argparse type for durations: a finite number greater than zero."""
+    value = float(raw)  # ValueError -> argparse usage error (exit 2)
+    if not math.isfinite(value) or value <= 0:
+        raise ValueError(raw)
+    return value
+
+
+# argparse names the type in its message: "invalid positive number value: '-1'".
+_positive_seconds.__name__ = "positive number"
+
+
 def _build_parser():
     import argparse
 
@@ -3213,7 +3250,7 @@ def _build_parser():
     )
     parser.add_argument(
         "--interval",
-        type=float,
+        type=_positive_seconds,
         default=2.0,
         help="watch poll interval in seconds (default: 2.0)",
     )
@@ -3234,7 +3271,7 @@ def _build_parser():
     )
     parser.add_argument(
         "--timeout",
-        type=float,
+        type=_positive_seconds,
         default=10.0,
         help="per-request timeout in seconds (default: 10.0)",
     )
