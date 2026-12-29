@@ -79,8 +79,8 @@ uv run fj_queue.py --host git.example.com --mode watch
 uv run fj_queue.py --host git.example.com --format json | jq '.totals'
 ```
 
-`uv` resolves the dependencies on first run; `./fj-queue` is a symlink to
-`fj_queue.py`.
+`uv` installs the locked dependencies on first run. `uv run fj-queue` works
+too.
 
 ## Token
 

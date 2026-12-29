@@ -41,7 +41,7 @@ There are many ways to contribute:
 3. **Add upstream remote**:
 
    ```bash
-   git remote add upstream https://github.com/vtmocanu/fj-queue
+   git remote add upstream https://github.com/reuteras/fj-queue
    ```
 
 4. **Install dependencies**:
@@ -112,7 +112,8 @@ Include in your pull request description:
 
 ## Communication
 
-- **Issues** - Report bugs and request features via [GitHub Issues](https://github.com/vtmocanu/fj-queue/issues)
+- **Pull requests** - Propose fixes and features via [pull requests](https://github.com/reuteras/fj-queue/pulls); issues are disabled on this fork
+- **Security** - Report vulnerabilities privately, see [SECURITY.md](SECURITY.md)
 
 ---
 
