@@ -9,6 +9,10 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+---
+
+## [0.3.0] - 2026-12-29
+
 ### Added
 
 - **`q` quits watch mode.** At an interactive terminal, pressing `q` (or
