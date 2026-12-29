@@ -21,13 +21,16 @@ isolated environment:
 # Latest commit on main (re-checked on every run)
 uvx --from git+https://github.com/reuteras/fj-queue fj-queue --host git.example.com
 
-# A specific commit (reproducible)
+# A specific release
+uvx --from git+https://github.com/reuteras/fj-queue@v0.3.0 fj-queue --host git.example.com
+
+# A specific commit
 uvx --from git+https://github.com/reuteras/fj-queue@<commit-sha> fj-queue --host git.example.com
 ```
 
-Without a commit, `uvx` checks the branch tip on every run and rebuilds when
-it has moved, so you always run the latest `main`. Pin a commit SHA if you
-want the code to change only when you decide. Dependencies are resolved
+Without a tag or commit, `uvx` checks the branch tip on every run and rebuilds
+when it has moved, so you always run the latest `main`. Pin a release tag or
+a commit SHA if you want the code to change only when you decide. Dependencies are resolved
 fresh in that environment; the versions in `uv.lock` apply only when running
 from a checkout.
 
