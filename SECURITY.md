@@ -4,7 +4,7 @@
 
 **Please do not report security vulnerabilities through public GitHub issues.**
 
-If you discover a security vulnerability, please report it by emailing [vtmocanu@gmail.com](mailto:vtmocanu@gmail.com).
+If you discover a security vulnerability, please report it privately through [GitHub private vulnerability reporting](https://github.com/reuteras/fj-queue/security/advisories/new).
 
 Please include the following information in your report:
 

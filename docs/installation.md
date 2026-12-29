@@ -33,20 +33,17 @@ from a checkout.
 
 ## Running from a checkout
 
-Clone or copy `fj_queue.py` to any directory, then:
+Clone the repository, then run from its root:
 
 ```bash
 uv run fj_queue.py --host git.example.com
 ```
 
-Or use the bundled `fj-queue` symlink (if you cloned the full repo):
+Or use the console script, which is equivalent:
 
 ```bash
-./fj-queue --host git.example.com
+uv run fj-queue --host git.example.com
 ```
-
-Both forms are equivalent. The symlink calls `uv run fj_queue.py` under the
-hood.
 
 ## Token setup
 

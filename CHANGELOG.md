@@ -28,6 +28,18 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   takes precedence and `op` is not invoked when it is set. A literal `token`
   key in the config file remains ignored.
 
+### Fixed
+
+- **Runner pagination on hosts with a port or `http://`.** The next-page
+  check rejected every `Link` from such hosts as cross-host or non-https
+  (exit 5) once there was more than one page of runners.
+- **A failed repo lookup no longer sticks for a whole watch session.** After
+  a timeout, 5xx, 429 or malformed response the lookup is retried on the
+  next poll; only a resolved name or a 403/404 is cached.
+- **Bad input exits 2 instead of printing a traceback**: a config file that
+  is unreadable or not UTF-8, a non-string `host`, and `--interval` /
+  `--timeout` values that are not finite and greater than zero.
+
 ### Removed
 
 - **Breaking: `--token` flag.** Command-line arguments are visible to every
@@ -41,6 +53,9 @@ This project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Security
 
+- **Pagination links to another port are refused.** A next-page `Link` on
+  the configured host but a different port was followed, sending the admin
+  token to whatever service listens there.
 - **Breaking: `./fj-queue.toml` is no longer auto-discovered.** The config
   file sets `host`, and `$FORGEJO_TOKEN` is sent to that host, so a
   `fj-queue.toml` planted in a cloned repository could capture the admin

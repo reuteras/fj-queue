@@ -736,3 +736,37 @@ def test_state_both_on(monkeypatch, tmp_path):
     assert parsed["metrics"]["error"] is not None
     assert parsed["ncps_error"] is None  # attempted but no data
     assert parsed["ncps"] is None
+
+
+# ---------------------------------------------------------------------------
+# Bad input is a typed usage error (exit 2), never a traceback
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "content, match",
+    [
+        (b'host = "\xff"', "not valid UTF-8"),
+        (b"host = 5", "must be a string"),
+        (b"host = false", "must be a string"),
+        (None, "cannot read config file"),  # None: the path is a directory
+    ],
+)
+def test_bad_config_file_exits_2_with_json_envelope(tmp_path, monkeypatch, content, match):
+    monkeypatch.delenv("FORGEJO_HOST", raising=False)
+    path = tmp_path / "config.toml"
+    if content is None:
+        path.mkdir()
+    else:
+        path.write_bytes(content)
+    out, err = io.StringIO(), io.StringIO()
+    code = fq.main(["--format", "json", "--config", str(path)], stdout=out, stderr=err)
+    assert code == fq.EXIT_USAGE
+    assert match in json.loads(out.getvalue())["error"]["message"]
+
+
+@pytest.mark.parametrize("flag", ["--interval", "--timeout"])
+@pytest.mark.parametrize("value", ["-1", "0", "nan", "inf", "abc"])
+def test_non_positive_durations_exit_2(flag, value, capsys):
+    assert fq.main(["--host", "git.example.com", f"{flag}={value}"]) == fq.EXIT_USAGE
+    assert f"argument {flag}: invalid positive number value" in capsys.readouterr().err

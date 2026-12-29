@@ -1335,3 +1335,80 @@ def test_resolve_repo_sanitizes_full_name():
     )
     with fq.Client(_cfg()) as c:
         assert c.resolve_repo(7) == "o/?]8;;x?r"
+
+
+@pytest.mark.parametrize(
+    "next_url, expected_host",
+    [
+        ("https://git.example.com:3000/x?page=2", "git.example.com:3000"),
+        ("https://git.example.com:443/x?page=2", "git.example.com"),
+        ("https://git.example.com/x?page=2", "git.example.com:443"),
+        ("http://localhost:3000/x?page=2", "http://localhost:3000"),
+        ("http://git.example.com/x?page=2", "http://git.example.com"),
+        ("https://git.example.com/x?page=2", "http://git.example.com"),
+        ("https://[::1]:3000/x?page=2", "[::1]:3000"),
+    ],
+)
+def test_enforce_same_host_accepts_ports_and_configured_http(next_url, expected_host):
+    assert fq._enforce_same_host(next_url, expected_host) == next_url
+
+
+@pytest.mark.parametrize(
+    "next_url, expected_host, match",
+    [
+        ("https://git.example.com:9999/x", "git.example.com", "cross-port"),
+        ("https://git.example.com/x", "git.example.com:3000", "cross-port"),
+        ("//git.example.com:9999/x", "git.example.com", "cross-port"),
+        ("https://git.example.com:9999/x", "http://git.example.com", "cross-port"),
+        ("http://git.example.com:3000/x", "git.example.com:3000", "non-https"),
+        ("https://git.example.com:bad/x", "git.example.com", "malformed"),
+    ],
+)
+def test_enforce_same_host_rejects_other_ports(next_url, expected_host, match):
+    with pytest.raises(fq.SchemaDrift, match=match):
+        fq._enforce_same_host(next_url, expected_host)
+
+
+@respx.mock
+def test_fetch_runners_paginates_on_host_with_port():
+    base = "https://git.example.com:3000/api/v1/admin/actions/runners"
+    link = f'<{base}?limit=50&page=2>; rel="next"'
+    route = respx.get(url__startswith=base).mock(
+        side_effect=[
+            httpx.Response(200, json=[_runner_dict(1)], headers={"Link": link}),
+            httpx.Response(200, json=[_runner_dict(2)]),
+        ]
+    )
+    with fq.Client(fq.Config(host="git.example.com:3000", token="tok")) as c:  # noqa: S106
+        assert [r.id for r in c.fetch_runners()] == [1, 2]
+    assert route.call_count == 2
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        httpx.TimeoutException("slow"),
+        httpx.Response(502),
+        httpx.Response(429),
+        httpx.Response(200, text="<html>"),
+    ],
+)
+@respx.mock
+def test_resolve_repo_retries_after_transient_failure(failure):
+    respx.get("https://git.example.com/api/v1/repositories/7").mock(
+        side_effect=[failure, httpx.Response(200, json={"full_name": "o/r"})]
+    )
+    with fq.Client(_cfg()) as c:
+        assert c.resolve_repo(7) == "repo#7"
+        assert c.resolve_repo(7) == "o/r"
+
+
+@pytest.mark.parametrize("status", [403, 404])
+@respx.mock
+def test_resolve_repo_caches_definitive_miss(status):
+    route = respx.get("https://git.example.com/api/v1/repositories/7").mock(
+        return_value=httpx.Response(status)
+    )
+    with fq.Client(_cfg()) as c:
+        assert c.resolve_repo(7) == c.resolve_repo(7) == "repo#7"
+    assert route.call_count == 1
