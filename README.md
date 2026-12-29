@@ -40,7 +40,10 @@ Run it straight from GitHub with `uvx`, without cloning:
 # Latest commit on main (re-checked on every run)
 uvx --from git+https://github.com/reuteras/fj-queue fj-queue --host git.example.com
 
-# A specific commit (reproducible)
+# A specific release
+uvx --from git+https://github.com/reuteras/fj-queue@v0.3.0 fj-queue --host git.example.com
+
+# A specific commit
 uvx --from git+https://github.com/reuteras/fj-queue@<commit-sha> fj-queue --host git.example.com
 ```
 

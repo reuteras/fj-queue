@@ -28,7 +28,7 @@ Security updates will be released as soon as possible after a fix is available. 
 
 | Version | Supported |
 | ------- | --------- |
-| 1.x     | Yes       |
+| 0.3.x   | Yes       |
 
 ## Security Best Practices
 
