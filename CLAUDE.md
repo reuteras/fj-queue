@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This checkout is a **personal fork**: `github.com/reuteras/fj-queue` (`origin`), forked from `github.com/vtmocanu/fj-queue`. Work happens directly on `main` of the fork. It is hosted on GitHub, so use `gh` (not `tea`). There is no `upstream` remote configured; add one (`git remote add upstream https://github.com/vtmocanu/fj-queue`) only when explicitly syncing from upstream.
 
-The fork has diverged from upstream in user-visible ways (see `CHANGELOG.md` `[Unreleased]`): a Running-jobs section in the human renderers, no `--token` flag, 1Password `token_ref` support, no `./fj-queue.toml` auto-discovery, and sanitizing of server-supplied strings. Don't reintroduce upstream behavior for these when syncing.
+The fork has diverged from upstream in user-visible ways (see `CHANGELOG.md` `[0.3.0]`): a Running-jobs section in the human renderers, no `--token` flag, 1Password `token_ref` support, no `./fj-queue.toml` auto-discovery, and sanitizing of server-supplied strings. Don't reintroduce upstream behavior for these when syncing.
 
 ## Running it
 
